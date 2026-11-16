@@ -4,7 +4,7 @@ Tags: page template, admin column, filter, block theme, templates
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 3.1.1
+Stable tag: 3.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,10 @@ Axle Page Template Usage adds a **Template** column to the Pages list and a **te
 **Appearance > Axle Page Template Usage** shows every template on one screen: how many pages use it, which templates are unused, and which pages point at templates that no longer exist. Move every page off a template in one click, for example from a missing template to the default one, or from an old template you want to delete.
 **Check a theme before switching.** Pick an installed theme that is not active, and the plugin lists every page and post that would lose its template under it, grouped by template with counts. For each missing template, choose what to use instead (the default template is preselected) and save the plan. When you activate that theme, the pages move by themselves, in batches, and a notice shows the result with an **Undo** button. Appearance > Themes links to the check from each theme's details.
 
+**Catch templates that went missing.** A theme update or a deploy can drop a template that pages still use. WordPress keeps the old value and quietly shows the default layout. The plugin compares the theme's templates with your pages after a theme update, after a theme switch and once a day, so Git and SFTP deploys are caught too. It adds a notice for people who can act, a Site Health test, and an optional email (off by default) with the template names and page counts. The **Missing** tab lists each missing template with its pages and the closest template the theme still has: the same file name in another folder, the same template name, or the default. Preview the move, then move the pages. The move goes through the history, so it has an Undo. Nothing is changed by itself.
+
+**Preview with another template.** Use "Preview with..." in a page row to open the page's front end with a different template before you change anything. The preview is only for you, nothing is saved, search engines are told to ignore it, and a bar at the bottom has "Use this template" and "Close". It works for classic and block templates, and only for pages you can edit.
+
 **Template history.** Every change of a page template is recorded: which page, the old and new template, who made the change, when, and where it came from (the editor, Quick Edit, the Move button, a theme switch, WP-CLI or an ability). The **History** tab filters by page, source, user, template and date, and a "Template history" link sits in the row actions on the Pages list. Undo a single change while the page still has the template that change set, or undo a whole batch (one Move click or one theme switch) after a confirm step.
 
 Works with:
@@ -38,6 +42,8 @@ Free and open source under the GPL. No pro version, no upsells, no ads in wp-adm
 
 * `wp axle-page-template-usage list` (add `--status=missing` to see only problems)
 * `wp axle-page-template-usage reassign missing default` moves every page on a missing template to the default one.
+* `wp axle-page-template-usage missing` lists the templates pages use but the theme lacks, with a suggested replacement. It exits with code 1 when any is missing, so a deploy can fail on it. `missing-alert on|off` turns the email on or off.
+* `wp --user=<user> axle-page-template-usage preview-url <post_id> <template>` prints a preview link for that user.
 * `wp axle-page-template-usage check-theme <theme>` lists what would lose its template under an installed theme.
 * `wp axle-page-template-usage set-mapping <theme> <from> <to>` saves what to use instead, and `apply-mapping` runs the saved plan for the active theme.
 * `wp axle-page-template-usage history` lists recorded changes, `undo <id>` and `undo-batch <batch>` undo them.
@@ -62,6 +68,18 @@ The page was saved with a template that the active theme does not provide any mo
 
 People who can edit pages, which by default means Editors and Administrators. Each person only sees the post types they can edit: someone who cannot edit posts sees nothing about posts, not in the report, the history or the abilities. Checking a theme lists the installed themes, so it is only for people who can switch themes. Both can be changed with filters.
 
+= How do I find out when a theme update removes a template? =
+
+The plugin looks after every theme update and theme switch, and once a day. When pages use a template the theme no longer has, you see a notice on the Dashboard, Themes and Plugins screens, a Site Health item, and a red badge on the Missing tab. Turn on the email on the Missing tab to get one message with the template names and page counts. Run `wp axle-page-template-usage missing` in a deploy script to fail the deploy.
+
+= Does the plugin fix missing templates by itself? =
+
+No. It reports them and suggests a replacement. You preview the move and click Move, and the move can be undone from the notice or from the History tab.
+
+= Does a preview change my page? =
+
+No. The preview link works for you only, for one day. It shows the page with the other template for that one request and saves nothing. Use this template on the bar saves it, as a change in the history that you can undo.
+
 = Does checking a theme change anything? =
 
 No. The check only reads. Saving a plan stores it, and it runs only when you activate that theme. Until then no page changes. If you never activate the theme, the plan does nothing, and you can remove it from the same screen.
@@ -80,7 +98,7 @@ One small row per change, in one table. It keeps the latest 10,000 changes, drop
 
 = Does it slow down the Pages screen? =
 
-No. It runs one grouped count query when the screen loads and caches the result for a minute.
+No. It runs one grouped count query when the screen loads and keeps the result until a page's template changes, an hour at most.
 
 = Does it work on posts? =
 
@@ -93,6 +111,10 @@ Yes, if your theme offers templates for posts. The column only appears on post t
 3. Appearance > Axle Page Template Usage.
 
 == Changelog ==
+
+= 3.2.0 =
+* Fix: write relative times in lower case so they read well mid-sentence
+* New: catch missing templates and preview pages in another template
 
 = 3.1.1 =
 * Fix: only show the templates of post types the user can edit
