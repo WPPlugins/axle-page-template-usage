@@ -1,12 +1,13 @@
 <?php
 /**
- * Appearance > Axle Page Template Usage report.
+ * Appearance > Template Usage report.
  *
  * @package AryanX\Axle\PageTemplateUsage
  */
 
 namespace AryanX\Axle\PageTemplateUsage\Admin;
 
+use AryanX\Axle\PageTemplateUsage\Request;
 use AryanX\Axle\PageTemplateUsage\Service;
 use AryanX\Axle\PageTemplateUsage\Templates;
 use AryanX\Axle\PageTemplateUsage\ThemeCheck;
@@ -23,6 +24,15 @@ final class ReportPage implements Service {
 	public const SLUG = 'axle-page-template-usage';
 
 	private const ACTION = 'axle_page_template_usage_reassign';
+
+	/**
+	 * Screen ID of Appearance > Template Usage, once the menu is registered.
+	 *
+	 * Taken from add_theme_page(), because the ID starts with the translated name of the Appearance menu.
+	 *
+	 * @var string
+	 */
+	private static string $screen_id = '';
 
 	/**
 	 * Template data.
@@ -139,14 +149,14 @@ final class ReportPage implements Service {
 	private const MOVE_LIMIT = 500;
 
 	/**
-	 * Items one move handles, from the screen or an ability.
+	 * Items one move handles from the screen.
 	 *
 	 * @param string $post_type Post type being moved.
 	 * @return int
 	 */
 	public static function move_limit( string $post_type ): int {
 		/**
-		 * Filters how many items one Move click, or one reassign ability run, handles.
+		 * Filters how many items one Move click handles.
 		 *
 		 * @param int    $limit     Default 500.
 		 * @param string $post_type Post type being moved.
@@ -155,7 +165,7 @@ final class ReportPage implements Service {
 	}
 
 	/**
-	 * Capability needed to open Appearance > Axle Page Template Usage.
+	 * Capability needed to open Appearance > Template Usage.
 	 *
 	 * Moving posts also needs edit_posts on the post type, and edit_post on each post.
 	 *
@@ -163,7 +173,7 @@ final class ReportPage implements Service {
 	 */
 	public static function capability(): string {
 		/**
-		 * Filters the capability needed to open Appearance > Axle Page Template Usage.
+		 * Filters the capability needed to open Appearance > Template Usage.
 		 *
 		 * @param string $capability Default edit_pages.
 		 */
@@ -215,18 +225,33 @@ final class ReportPage implements Service {
 	}
 
 	/**
-	 * Registers Appearance > Axle Page Template Usage.
+	 * Whether the current admin screen is Appearance > Template Usage.
+	 *
+	 * The plugin's notices show only here.
+	 *
+	 * @return bool
+	 */
+	public static function is_own_screen(): bool {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+
+		return $screen instanceof \WP_Screen && '' !== self::$screen_id && self::$screen_id === $screen->id;
+	}
+
+	/**
+	 * Registers Appearance > Template Usage.
 	 */
 	public function add_page(): void {
+		// The plugin name keeps "Axle" (WordPress.org asked for it). The menu and the title drop it, like the rest of the family.
 		$hook = add_theme_page(
-			__( 'Axle Page Template Usage', 'axle-page-template-usage' ),
-			__( 'Axle Page Template Usage', 'axle-page-template-usage' ),
+			__( 'Template Usage', 'axle-page-template-usage' ),
+			__( 'Template Usage', 'axle-page-template-usage' ),
 			self::capability(),
 			self::SLUG,
 			array( $this, 'render' )
 		);
 
 		if ( $hook ) {
+			self::$screen_id = $hook;
 			add_action( "admin_print_styles-{$hook}", array( $this, 'enqueue_styles' ) );
 			add_action( "load-{$hook}", array( $this, 'add_help' ) );
 		}
@@ -288,7 +313,7 @@ final class ReportPage implements Service {
 		$tab = $this->current_tab();
 		?>
 		<div class="wrap axle-ui aptu-report">
-			<h1 class="wp-heading-inline"><?php esc_html_e( 'Axle Page Template Usage', 'axle-page-template-usage' ); ?></h1>
+			<h1 class="wp-heading-inline"><?php esc_html_e( 'Template Usage', 'axle-page-template-usage' ); ?></h1>
 			<hr class="wp-header-end">
 
 			<?php $this->render_tabs( $tab ); ?>
@@ -319,9 +344,7 @@ final class ReportPage implements Service {
 	 * @return string templates, missing, preview, theme or history.
 	 */
 	private function current_tab(): string {
-		// Read-only choice of what to show.
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
+		$tab = Request::key( 'tab' );
 
 		if ( 'theme' === $tab && ! self::can_check_themes() ) {
 			return 'templates';
@@ -350,9 +373,9 @@ final class ReportPage implements Service {
 		}
 		$missing = $this->missing_tab ? $this->missing_tab->count() : 0;
 		?>
-		<nav class="nav-tab-wrapper" aria-label="<?php esc_attr_e( 'Axle Page Template Usage views', 'axle-page-template-usage' ); ?>">
+		<nav class="nav-tab-wrapper" aria-label="<?php esc_attr_e( 'Template usage views', 'axle-page-template-usage' ); ?>">
 			<?php foreach ( $tabs as $key => $label ) : ?>
-				<a class="nav-tab<?php echo $key === $current ? ' nav-tab-active' : ''; ?>" href="<?php echo esc_url( 'templates' === $key ? self::url() : self::url( array( 'tab' => $key ) ) ); ?>"<?php echo $key === $current ? ' aria-current="page"' : ''; ?>><?php echo esc_html( $label ); ?>
+				<a class="<?php echo esc_attr( $key === $current ? 'nav-tab nav-tab-active' : 'nav-tab' ); ?>" href="<?php echo esc_url( 'templates' === $key ? self::url() : self::url( array( 'tab' => $key ) ) ); ?>" aria-current="<?php echo esc_attr( $key === $current ? 'page' : 'false' ); ?>"><?php echo esc_html( $label ); ?>
 				<?php
 				if ( 'missing' === $key && $missing ) :
 					?>
@@ -420,8 +443,8 @@ final class ReportPage implements Service {
 			'missing' => __( 'Missing', 'axle-page-template-usage' ),
 		);
 		?>
-		<section class="axle-card aptu-report__section" aria-labelledby="tuc-<?php echo esc_attr( $post_type->name ); ?>">
-			<h2 class="axle-card__title" id="tuc-<?php echo esc_attr( $post_type->name ); ?>"><?php echo esc_html( $post_type->labels->name ); ?></h2>
+		<section class="axle-card aptu-report__section" aria-labelledby="aptu-type-<?php echo esc_attr( $post_type->name ); ?>">
+			<h2 class="axle-card__title" id="aptu-type-<?php echo esc_attr( $post_type->name ); ?>"><?php echo esc_html( $post_type->labels->name ); ?></h2>
 
 			<div class="axle-stats">
 				<?php /* translators: label under the number of templates. */ ?>
@@ -443,6 +466,7 @@ final class ReportPage implements Service {
 				?>
 			</div>
 
+			<div class="axle-scroll" tabindex="0" role="region" aria-label="<?php /* translators: %s: post type name. */ echo esc_attr( sprintf( __( 'Templates used by %s', 'axle-page-template-usage' ), $post_type->labels->name ) ); ?>">
 			<table class="widefat striped aptu-table">
 				<thead>
 					<tr>
@@ -478,6 +502,7 @@ final class ReportPage implements Service {
 					<?php endforeach; ?>
 				</tbody>
 			</table>
+			</div>
 		</section>
 		<?php
 	}
@@ -492,7 +517,7 @@ final class ReportPage implements Service {
 	private function stat( int $number, string $label, string $tone ): void {
 		printf(
 			'<div class="axle-stat%1$s"><span class="axle-stat__value">%2$s</span><span class="axle-stat__label">%3$s</span></div>',
-			$tone ? ' axle-stat--' . esc_attr( $tone ) : '',
+			esc_attr( $tone ? ' axle-stat--' . $tone : '' ),
 			esc_html( number_format_i18n( $number ) ),
 			esc_html( $label )
 		);
@@ -537,38 +562,37 @@ final class ReportPage implements Service {
 	 * Prints the result of the last move.
 	 */
 	private function render_notice(): void {
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Display-only values set by our own redirect.
-		if ( isset( $_GET['aptu_scanned'] ) || isset( $_GET['aptu_alert'] ) ) {
+		// Display-only values set by our own redirect.
+		if ( Request::has( 'aptu_scanned' ) || Request::has( 'aptu_alert' ) ) {
 			$this->render_missing_notice();
 			return;
 		}
 
-		if ( isset( $_GET['aptu_undone'] ) || isset( $_GET['aptu_blocked'] ) || isset( $_GET['aptu_saved'] ) ) {
+		if ( Request::has( 'aptu_undone' ) || Request::has( 'aptu_blocked' ) || Request::has( 'aptu_saved' ) ) {
 			$this->render_result_notice();
 			return;
 		}
 
-		if ( isset( $_GET['aptu_error'] ) ) {
+		if ( Request::has( 'aptu_error' ) ) {
 			// Only known codes, so a crafted link cannot put its own text in a notice.
 			$errors = array(
 				'unknown_template' => __( 'The theme does not have that template.', 'axle-page-template-usage' ),
 				'mapping'          => __( 'The plan was not saved: the theme does not have one of the templates you chose.', 'axle-page-template-usage' ),
 			);
-			$code   = sanitize_key( wp_unslash( $_GET['aptu_error'] ) );
-			printf( '<div class="notice notice-error aptu-live"><p>%s</p></div>', esc_html( $errors[ $code ] ?? __( 'The templates could not be changed.', 'axle-page-template-usage' ) ) );
+			$code   = Request::key( 'aptu_error' );
+			printf( '<div class="notice notice-error is-dismissible aptu-live"><p>%s</p></div>', esc_html( $errors[ $code ] ?? __( 'The templates could not be changed.', 'axle-page-template-usage' ) ) );
 			return;
 		}
 
-		if ( ! isset( $_GET['aptu_moved'] ) ) {
+		if ( ! Request::has( 'aptu_moved' ) ) {
 			return;
 		}
 
-		$moved   = absint( $_GET['aptu_moved'] );
-		$left    = isset( $_GET['aptu_left'] ) ? absint( $_GET['aptu_left'] ) : 0;
-		$skipped = isset( $_GET['aptu_skipped'] ) ? absint( $_GET['aptu_skipped'] ) : 0;
-		$type    = isset( $_GET['aptu_type'] ) ? sanitize_key( wp_unslash( $_GET['aptu_type'] ) ) : 'page';
-		$to      = isset( $_GET['aptu_to'] ) ? sanitize_text_field( wp_unslash( $_GET['aptu_to'] ) ) : '';
-		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		$moved   = Request::int( 'aptu_moved' );
+		$left    = Request::int( 'aptu_left' );
+		$skipped = Request::int( 'aptu_skipped' );
+		$type    = Request::has( 'aptu_type' ) ? Request::key( 'aptu_type' ) : 'page';
+		$to      = Request::text( 'aptu_to' );
 
 		$lines = array(
 			sprintf(
@@ -587,7 +611,7 @@ final class ReportPage implements Service {
 			$lines[] = sprintf( _n( '%s more is left. Click Move again, or run wp axle-page-template-usage reassign for all of them at once.', '%s more are left. Click Move again, or run wp axle-page-template-usage reassign for all of them at once.', $left, 'axle-page-template-usage' ), number_format_i18n( $left ) );
 		}
 
-		$batch = isset( $_GET['aptu_batch'] ) ? preg_replace( '/[^a-f0-9]/', '', strtolower( sanitize_text_field( wp_unslash( $_GET['aptu_batch'] ) ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$batch = (string) preg_replace( '/[^a-f0-9]/', '', strtolower( Request::text( 'aptu_batch' ) ) );
 
 		echo '<div class="notice notice-success is-dismissible aptu-live"><p>' . esc_html( implode( ' ', $lines ) ) . '</p>';
 		if ( $moved && $batch && $this->history_tab ) {
@@ -603,47 +627,46 @@ final class ReportPage implements Service {
 	 * Prints the result of a check from the Missing tab, or of saving the email settings.
 	 */
 	private function render_missing_notice(): void {
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Display-only values set by our own redirect.
-		if ( isset( $_GET['aptu_alert'] ) ) {
+		// Display-only values set by our own redirect.
+		if ( Request::has( 'aptu_alert' ) ) {
 			$messages = array(
 				'on'        => __( 'Saved. You get an email when a template goes missing.', 'axle-page-template-usage' ),
 				'off'       => __( 'Saved. No email is sent.', 'axle-page-template-usage' ),
 				'bad_email' => __( 'Nothing was saved: that email address is not valid. Check it and save again.', 'axle-page-template-usage' ),
 			);
-			$code     = sanitize_key( wp_unslash( $_GET['aptu_alert'] ) );
+			$code     = Request::key( 'aptu_alert' );
 			printf(
 				'<div class="notice notice-%1$s is-dismissible aptu-live"><p>%2$s</p></div>',
-				'bad_email' === $code ? 'error' : 'success',
+				esc_attr( 'bad_email' === $code ? 'error' : 'success' ),
 				esc_html( $messages[ $code ] ?? __( 'Saved.', 'axle-page-template-usage' ) )
 			);
 			return;
 		}
 
-		$count = isset( $_GET['aptu_scanned'] ) ? absint( $_GET['aptu_scanned'] ) : 0;
-		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		$count = Request::int( 'aptu_scanned' );
 
 		$message = $count
 			/* translators: %s: number of items. */
 			? sprintf( _n( 'Checked. %s item uses a template the theme no longer has.', 'Checked. %s items use a template the theme no longer has.', $count, 'axle-page-template-usage' ), number_format_i18n( $count ) )
 			: __( 'Checked. Every page uses a template the theme has.', 'axle-page-template-usage' );
 
-		printf( '<div class="notice notice-%1$s is-dismissible aptu-live"><p>%2$s</p></div>', $count ? 'warning' : 'success', esc_html( $message ) );
+		printf( '<div class="notice notice-%1$s is-dismissible aptu-live"><p>%2$s</p></div>', esc_attr( $count ? 'warning' : 'success' ), esc_html( $message ) );
 	}
 
 	/**
 	 * Prints the result of an undo or of saving a plan.
 	 */
 	private function render_result_notice(): void {
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Display-only values set by our own redirect.
-		if ( isset( $_GET['aptu_saved'] ) ) {
-			$message = absint( $_GET['aptu_saved'] )
+		// Display-only values set by our own redirect.
+		if ( Request::has( 'aptu_saved' ) ) {
+			$message = Request::int( 'aptu_saved' )
 				? __( 'The plan is saved. The items move when you activate the theme, and you get an Undo.', 'axle-page-template-usage' )
 				: __( 'No plan is saved for this theme.', 'axle-page-template-usage' );
 			printf( '<div class="notice notice-success is-dismissible aptu-live"><p>%s</p></div>', esc_html( $message ) );
 			return;
 		}
 
-		if ( isset( $_GET['aptu_blocked'] ) ) {
+		if ( Request::has( 'aptu_blocked' ) ) {
 			// Only known codes, so a crafted link cannot put its own text in a notice.
 			$reasons = array(
 				'changed'     => __( 'Nothing was undone: the page uses another template now, so this change can no longer be undone.', 'axle-page-template-usage' ),
@@ -652,15 +675,14 @@ final class ReportPage implements Service {
 				'undone'      => __( 'Nothing was undone: this change was undone already.', 'axle-page-template-usage' ),
 				'gone'        => __( 'Nothing was undone: the history no longer has that entry.', 'axle-page-template-usage' ),
 			);
-			$code    = sanitize_key( wp_unslash( $_GET['aptu_blocked'] ) );
+			$code    = Request::key( 'aptu_blocked' );
 			printf( '<div class="notice notice-warning is-dismissible aptu-live"><p>%s</p></div>', esc_html( $reasons[ $code ] ?? __( 'Nothing was undone.', 'axle-page-template-usage' ) ) );
 			return;
 		}
 
-		$undone  = isset( $_GET['aptu_undone'] ) ? absint( $_GET['aptu_undone'] ) : 0;
-		$skipped = isset( $_GET['aptu_undo_skipped'] ) ? absint( $_GET['aptu_undo_skipped'] ) : 0;
-		$left    = isset( $_GET['aptu_undo_left'] ) ? absint( $_GET['aptu_undo_left'] ) : 0;
-		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		$undone  = Request::int( 'aptu_undone' );
+		$skipped = Request::int( 'aptu_undo_skipped' );
+		$left    = Request::int( 'aptu_undo_left' );
 
 		/* translators: %s: number of pages. */
 		$lines = array( sprintf( _n( 'Undone: %s page is back on its earlier template.', 'Undone: %s pages are back on their earlier templates.', $undone, 'axle-page-template-usage' ), number_format_i18n( $undone ) ) );
